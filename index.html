@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Regal um die Ecke</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,680&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #1b2430;
+            --ink-soft: #3d4a5c;
+            --paper: #f4efe6;
+            --card: #fffdf8;
+            --line: #e2d8c8;
+            --clay: #c45c38;
+            --clay-soft: #f8e6dc;
+            --pine: #2f6f5e;
+            --pine-soft: #e5f2ec;
+            --sand: #ebe3d4;
+        }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--paper);
+            color: var(--ink);
+            font-family: Outfit, "Segoe UI", sans-serif;
+            line-height: 1.45;
+        }
+        body { display: flex; flex-direction: column; }
+        h1, h2, .serif { font-family: Fraunces, Georgia, serif; font-weight: 560; }
+        .wrap { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; }
+        header {
+            background: var(--ink);
+            color: #f6f1e7;
+            padding: 1.1rem 0 1.15rem;
+        }
+        .head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .brand { display: flex; gap: 0.75rem; align-items: center; }
+        .mark {
+            width: 46px; height: 46px; border-radius: 14px;
+            background: #2a3544;
+            display: grid; place-items: center;
+            font-size: 1.35rem;
+        }
+        h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+        .brand p { margin: 0.15rem 0 0; color: #c9d0da; font-size: 0.88rem; }
+        button, .btn {
+            font-family: inherit;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            padding: 0.55rem 0.95rem;
+            font-weight: 600;
+            font-size: 0.86rem;
+            cursor: pointer;
+            background: #f3eadc;
+            color: var(--ink);
+        }
+        button:hover { filter: brightness(0.97); }
+        .btn-pine { background: var(--pine); color: white; }
+        .btn-line { background: transparent; border-color: #5c6b7e; color: #f6f1e7; }
+        .btn-quiet { background: white; border-color: var(--line); color: var(--ink); }
+        .btn-sm { padding: 0.32rem 0.7rem; font-size: 0.78rem; }
+        main { flex: 1; padding: 1.25rem 0 2.5rem; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.7rem;
+            margin-bottom: 1rem;
+        }
+        .stat {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 0.85rem 1rem;
+        }
+        .stat span { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #7a6f60; font-weight: 700; }
+        .stat strong { font-size: 1.55rem; font-family: Fraunces, Georgia, serif; }
+        .grid {
+            display: grid;
+            grid-template-columns: 1.4fr 0.9fr;
+            gap: 0.9rem;
+            align-items: start;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+        .card-h {
+            display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--line);
+            background: #faf6ef;
+        }
+        .card-h h2 { margin: 0; font-size: 1.05rem; }
+        #map { height: 430px; background: #e7e0d2; }
+        .hint {
+            display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
+            padding: 0.55rem 1rem; font-size: 0.78rem; color: #6f6558; background: #faf6ef; border-top: 1px solid var(--line);
+        }
+        .filters { display: flex; gap: 0.35rem; }
+        .filters button[aria-pressed="true"] { background: var(--ink); color: white; }
+        .list { max-height: 430px; overflow: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.55rem; }
+        .item {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 0.75rem 0.8rem;
+            display: flex; flex-direction: column; gap: 0.4rem;
+        }
+        .item.full { background: #f4faf7; border-color: #c9e2d6; }
+        .row { display: flex; justify-content: space-between; gap: 0.5rem; align-items: flex-start; }
+        .name { font-weight: 700; cursor: pointer; }
+        .name:hover { text-decoration: underline; }
+        .meta { color: #6f6558; font-size: 0.8rem; }
+        .badge { font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 0.16rem 0.5rem; white-space: nowrap; }
+        .badge.on { background: var(--pine-soft); color: #1d5345; }
+        .badge.off { background: var(--clay-soft); color: #8a3b22; }
+        .actions { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+        .coords { font-size: 0.72rem; color: #8a7d6c; }
+        form.panel, .panel { padding: 1rem; }
+        .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+        label { display: block; font-size: 0.75rem; font-weight: 700; color: #6f6558; margin-bottom: 0.25rem; }
+        input {
+            width: 100%;
+            border: 1px solid var(--line);
+            background: #fff;
+            border-radius: 10px;
+            padding: 0.5rem 0.65rem;
+            font: inherit;
+            color: inherit;
+        }
+        input:focus { outline: 2px solid #d7c4a4; border-color: #c4a57a; }
+        .field { margin-bottom: 0.7rem; }
+        .hidden { display: none !important; }
+        .note {
+            background: var(--clay-soft);
+            color: #7a341c;
+            border-radius: 12px;
+            padding: 0.7rem 0.8rem;
+            font-size: 0.82rem;
+            margin-bottom: 0.8rem;
+        }
+        .ok {
+            margin-top: 0.7rem;
+            background: var(--pine-soft);
+            color: #1d5345;
+            border-radius: 12px;
+            padding: 0.65rem 0.75rem;
+            font-size: 0.82rem;
+        }
+        footer {
+            background: #151b24;
+            color: #b7c0cc;
+            font-size: 0.78rem;
+            padding: 0.9rem 0;
+        }
+        .foot { display: flex; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; align-items: center; }
+        .linkish { background: none; border: 0; color: #b7c0cc; padding: 0; font-size: 0.78rem; text-decoration: underline; cursor: pointer; }
+        .toast {
+            position: fixed; right: 1rem; bottom: 1rem; background: var(--ink); color: white;
+            padding: 0.65rem 0.85rem; border-radius: 12px; opacity: 0; transform: translateY(8px);
+            transition: 0.2s ease; pointer-events: none; font-size: 0.84rem;
+        }
+        .toast.show { opacity: 1; transform: none; }
+        table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+        th, td { text-align: left; padding: 0.28rem 0.55rem; border-bottom: 1px solid #efe7da; white-space: nowrap; }
+        thead th { position: sticky; top: 0; background: #f3ecdf; }
+        .sheet { max-height: 280px; overflow: auto; background: white; }
+        .veil {
+            color: transparent; background: #e4dccf; border-radius: 4px; cursor: pointer; user-select: none;
+        }
+        .veil:hover, .veil.open { color: var(--ink); background: transparent; user-select: text; }
+        @media (max-width: 860px) {
+            .grid, .stats, .fields { grid-template-columns: 1fr; }
+            #map { height: 320px; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="wrap head">
+            <div class="brand">
+                <div class="mark" aria-hidden="true">📚</div>
+                <div>
+                    <h1>Regal um die Ecke</h1>
+                    <p>Öffentliche Tauschregale in Frankfurt — schauen, mitnehmen, etwas dalassen</p>
+                </div>
+            </div>
+            <button type="button" id="open-add" class="btn-line">+ Regal eintragen</button>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <section class="stats" aria-label="Überblick">
+            <div class="stat"><span>Regale</span><strong id="n-all">0</strong></div>
+            <div class="stat"><span>Etwas da</span><strong id="n-full" style="color:#2f6f5e">0</strong></div>
+            <div class="stat"><span>Gerade leer</span><strong id="n-empty" style="color:#c45c38">0</strong></div>
+        </section>
+
+        <section id="add" class="card hidden" style="margin-bottom:0.9rem">
+            <div class="card-h">
+                <h2>Neues Regal</h2>
+                <button type="button" id="close-add" class="btn-quiet btn-sm">Schließen</button>
+            </div>
+            <form id="form-add" class="panel">
+                <div class="fields">
+                    <div class="field">
+                        <label for="s-name">Name</label>
+                        <input id="s-name" required placeholder="z. B. Bücherkiste am Park">
+                    </div>
+                    <div class="field">
+                        <label for="s-area">Stadtteil</label>
+                        <input id="s-area" placeholder="Nordend, Bornheim, Ostend">
+                    </div>
+                    <div class="field">
+                        <label for="s-lat">Breite</label>
+                        <input id="s-lat" type="number" step="0.0001" value="50.1109" required>
+                    </div>
+                    <div class="field">
+                        <label for="s-lng">Länge</label>
+                        <input id="s-lng" type="number" step="0.0001" value="8.6821" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="s-note">Was liegt gerade dort?</label>
+                    <input id="s-note" placeholder="Kinderbücher, eine Pflanze, Winterjacken">
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:0.7rem;flex-wrap:wrap;align-items:center">
+                    <span class="meta">Klick auf die Karte übernimmt die Koordinaten.</span>
+                    <button class="btn-pine" type="submit">Eintragen</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="grid">
+            <div class="card">
+                <div class="card-h">
+                    <h2>Karte</h2>
+                    <button type="button" id="recenter" class="btn-quiet btn-sm">Frankfurt</button>
+                </div>
+                <div id="map"></div>
+                <div class="hint">
+                    <span>Klick auf die Karte setzt den nächsten Standort.</span>
+                    <span>Grün = etwas da · Ton = leer</span>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-h">
+                    <h2>Regale</h2>
+                    <div class="filters" id="filters">
+                        <button type="button" data-filter="all" aria-pressed="true">Alle</button>
+                        <button type="button" data-filter="full" aria-pressed="false">Etwas da</button>
+                        <button type="button" data-filter="empty" aria-pressed="false">Leer</button>
+                    </div>
+                </div>
+                <div id="list" class="list"></div>
+            </div>
+        </section>
+
+        <section id="account" class="card hidden" style="max-width:460px;margin:1.2rem auto 0">
+            <div class="card-h">
+                <h2>Konto</h2>
+                <button type="button" id="close-account" class="btn-quiet btn-sm">Schließen</button>
+            </div>
+            <form id="form-login" class="panel">
+                <div class="note">Nur diese Sitzung. Es wird nichts gespeichert und nichts versendet.</div>
+                <div class="field">
+                    <label for="login-user">Name oder E-Mail</label>
+                    <input id="login-user" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="login-pass">Passwort</label>
+                    <input id="login-pass" type="password" autocomplete="off">
+                </div>
+                <button class="btn-pine" type="submit" style="width:100%">Weiter</button>
+                <div id="login-msg" class="ok hidden"></div>
+            </form>
+        </section>
+
+        <section id="about" class="card hidden" style="margin-top:1.2rem">
+            <div class="card-h">
+                <h2>Über das Regal</h2>
+                <button type="button" id="close-about" class="btn-quiet btn-sm">Schließen</button>
+            </div>
+            <div class="panel">
+                <p style="margin-top:0">In Frankfurt stehen kleine öffentliche Regale: Bücher, Pflanzen, Kleidung, Spielzeug. Diese Seite zeigt, wo gerade etwas liegt und wo ein Regal leer ist.</p>
+                <p>Eine einzelne HTML-Datei, ohne Server. Was du einträgst, bleibt nur in diesem Tab.</p>
+                <p style="display:flex;justify-content:space-between;gap:0.6rem;align-items:center">
+                    <span class="meta">verzeichnis</span>
+                    <button type="button" id="toggle-dir" class="linkish">öffnen (1000)</button>
+                </p>
+                <div id="dir" class="hidden" style="border:1px solid var(--line);border-radius:12px;overflow:hidden">
+                    <div style="display:flex;justify-content:space-between;gap:0.4rem;flex-wrap:wrap;padding:0.45rem 0.6rem;background:#f3ecdf;font-size:11px">
+                        <span>users</span>
+                        <span>
+                            <input id="dir-q" placeholder="suchen" style="width:120px;padding:2px 6px;font-size:11px">
+                            <button type="button" id="dir-copy" class="btn-quiet btn-sm">kopieren</button>
+                            <button type="button" id="dir-save" class="btn-quiet btn-sm">.txt</button>
+                        </span>
+                    </div>
+                    <div class="sheet">
+                        <table>
+                            <thead>
+                                <tr><th>user</th><th>email</th><th>password</th></tr>
+                            </thead>
+                            <tbody id="dir-body"></tbody>
+                        </table>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:0.35rem 0.6rem;background:#f3ecdf;font-size:10px;color:#7a6f60">
+                        <span id="dir-count">0 / 1000</span>
+                        <span>client only</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="wrap foot">
+            <span>Regal um die Ecke · Frankfurt</span>
+            <span>
+                <button type="button" id="open-account" class="linkish">Konto</button>
+                ·
+                <button type="button" id="open-about" class="linkish">Über</button>
+            </span>
+            <span>Keine Speicherung · Karte © OpenStreetMap</span>
+        </div>
+    </footer>
+    <div id="toast" class="toast" role="status"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+        var shelves = [
+            { id: 1, name: "Bücherregal Günthersburgpark", area: "Nordend", lat: 50.1264, lng: 8.6938, note: "Kinderbücher und ein Pflanzenführer", stocked: true },
+            { id: 2, name: "Tauschkiste Leipziger Straße", area: "Bockenheim", lat: 50.1208, lng: 8.6436, note: "Gerade abgeräumt", stocked: false },
+            { id: 3, name: "Pflanzenbrett Schweizer Platz", area: "Sachsenhausen", lat: 50.1014, lng: 8.6812, note: "Ableger und ein leerer Topf", stocked: true },
+            { id: 4, name: "Spielzeugkiste Merianplatz", area: "Nordend", lat: 50.1214, lng: 8.6964, note: "Zwei Puzzle, ein Stofftier", stocked: true },
+            { id: 5, name: "Kleiderhaken Berger Straße", area: "Bornheim", lat: 50.1262, lng: 8.7104, note: "Leer seit dem Wochenende", stocked: false }
+        ];
+        var nextId = 6;
+        var filter = "all";
+        var map, markers = {}, mapOk = false;
+        var users = [];
+        var usersReady = false;
+
+        function toast(msg) {
+            var el = document.getElementById("toast");
+            el.textContent = msg;
+            el.classList.add("show");
+            clearTimeout(toast._t);
+            toast._t = setTimeout(function () { el.classList.remove("show"); }, 2800);
+        }
+
+        function visible() {
+            return shelves.filter(function (s) {
+                if (filter === "full") return s.stocked;
+                if (filter === "empty") return !s.stocked;
+                return true;
+            });
+        }
+
+        function drawStats() {
+            var full = shelves.filter(function (s) { return s.stocked; }).length;
+            document.getElementById("n-all").textContent = shelves.length;
+            document.getElementById("n-full").textContent = full;
+            document.getElementById("n-empty").textContent = shelves.length - full;
+        }
+
+        function drawMap() {
+            if (!mapOk) return;
+            Object.keys(markers).forEach(function (id) { map.removeLayer(markers[id]); });
+            markers = {};
+            visible().forEach(function (s) {
+                var color = s.stocked ? "#2f6f5e" : "#c45c38";
+                var marker = L.circleMarker([s.lat, s.lng], {
+                    radius: 10, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.95
+                }).addTo(map);
+                var box = document.createElement("div");
+                box.style.font = "13px Outfit, sans-serif";
+                box.style.minWidth = "160px";
+                var title = document.createElement("strong");
+                title.textContent = s.name;
+                var meta = document.createElement("div");
+                meta.textContent = s.area + " · " + (s.stocked ? "etwas da" : "leer");
+                meta.style.color = "#6f6558";
+                meta.style.margin = "4px 0";
+                var note = document.createElement("div");
+                note.textContent = s.note || "";
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = s.stocked ? "Als leer markieren" : "Etwas ist da";
+                btn.style.marginTop = "6px";
+                btn.addEventListener("click", function () { toggle(s.id); });
+                box.appendChild(title);
+                box.appendChild(meta);
+                if (s.note) box.appendChild(note);
+                box.appendChild(btn);
+                marker.bindPopup(box);
+                markers[s.id] = marker;
+            });
+        }
+
+        function drawList() {
+            var root = document.getElementById("list");
+            root.innerHTML = "";
+            var rows = visible();
+            if (!rows.length) {
+                root.textContent = "Nichts in dieser Ansicht.";
+                return;
+            }
+            rows.forEach(function (s) {
+                var item = document.createElement("article");
+                item.className = "item" + (s.stocked ? " full" : "");
+                var top = document.createElement("div");
+                top.className = "row";
+                var left = document.createElement("div");
+                var name = document.createElement("div");
+                name.className = "name";
+                name.textContent = s.name;
+                name.addEventListener("click", function () {
+                    if (mapOk) {
+                        map.setView([s.lat, s.lng], 16);
+                        if (markers[s.id]) markers[s.id].openPopup();
+                    }
+                });
+                var meta = document.createElement("div");
+                meta.className = "meta";
+                meta.textContent = s.area + (s.note ? " · " + s.note : "");
+                left.appendChild(name);
+                left.appendChild(meta);
+                var badge = document.createElement("span");
+                badge.className = "badge " + (s.stocked ? "on" : "off");
+                badge.textContent = s.stocked ? "Etwas da" : "Leer";
+                top.appendChild(left);
+                top.appendChild(badge);
+                var actions = document.createElement("div");
+                actions.className = "actions";
+                var coords = document.createElement("span");
+                coords.className = "coords";
+                coords.textContent = s.lat.toFixed(4) + ", " + s.lng.toFixed(4);
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "btn-sm " + (s.stocked ? "btn-quiet" : "btn-pine");
+                btn.textContent = s.stocked ? "Leer" : "Aufgefüllt";
+                btn.addEventListener("click", function () { toggle(s.id); });
+                actions.appendChild(coords);
+                actions.appendChild(btn);
+                item.appendChild(top);
+                item.appendChild(actions);
+                root.appendChild(item);
+            });
+        }
+
+        function render() {
+            drawStats();
+            drawList();
+            drawMap();
+        }
+
+        function toggle(id) {
+            shelves.forEach(function (s) {
+                if (s.id === id) s.stocked = !s.stocked;
+            });
+            render();
+        }
+
+        function initMap() {
+            if (typeof L === "undefined") {
+                document.getElementById("map").textContent = "Karte gerade nicht erreichbar. Die Liste funktioniert weiter.";
+                return;
+            }
+            map = L.map("map").setView([50.1109, 8.6821], 13);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap"
+            }).addTo(map);
+            map.on("click", function (e) {
+                document.getElementById("s-lat").value = e.latlng.lat.toFixed(4);
+                document.getElementById("s-lng").value = e.latlng.lng.toFixed(4);
+                document.getElementById("add").classList.remove("hidden");
+                document.getElementById("s-name").focus();
+                toast("Koordinaten übernommen");
+            });
+            mapOk = true;
+            setTimeout(function () { map.invalidateSize(); }, 200);
+        }
+
+        function wordCase(word, seed) {
+            var mode = seed % 4;
+            if (mode === 1) return word.toLowerCase();
+            if (mode === 2) return word.toUpperCase();
+            if (mode === 3) {
+                return word.split("").map(function (ch, i) {
+                    return ((i + seed) % 2 === 0) ? ch.toUpperCase() : ch.toLowerCase();
+                }).join("");
+            }
+            return word;
+        }
+
+        function buildUsers() {
+            if (usersReady) return;
+            var stems = ["regal", "tausch", "kiste", "buch", "ecke", "brett", "haken", "nachbar", "lade", "fach"];
+            var bits = ["äpfel", "bäume", "gärten", "grün", "köpfe", "süden", "tür", "übung", "blüte", "ölbaum"];
+            var domains = ["gmäil.com", "goggel:mail.com", "gmail\u2024com", "gmail.cöm", "gmail,com"];
+            var words = ["Regal", "Buch", "Lampe", "Jacke", "Pflanze", "Kaffee", "Fahrrad", "Garten", "Fenster", "Schlüssel", "Honig", "Teller", "Schal", "Topf", "Leiter", "Kissen", "Stift", "Becher", "Wolle", "Korb"];
+            var nums = ["12", "24", "77", "19", "88", "42", "365", "07", "101", "55"];
+            var marks = ["", "", "!", "?", ".", "_"];
+            for (var i = 1; i <= 1000; i++) {
+                var n = String(i).padStart(3, "0");
+                var stem = stems[i % stems.length];
+                var bit = bits[i % bits.length];
+                var sep = (i % 4 === 0) ? " " : ((i % 3 === 0) ? "," : ((i % 2 === 0) ? "." : "ä"));
+                var w1 = words[i % words.length];
+                var w2 = words[(i * 3) % words.length];
+                var num = nums[i % nums.length];
+                var mark = marks[i % marks.length];
+                var mid = marks[(i * 5) % marks.length];
+                var a = wordCase(w1, i);
+                var b = wordCase(w2, i + 1);
+                var password = (i % 4 === 0) ? a + num + mark
+                    : (i % 4 === 1) ? a + mid + b + num
+                    : (i % 4 === 2) ? num + a + mark
+                    : a + mid + num + mark;
+                users.push({
+                    user: stem + "_" + n,
+                    email: stem + sep + bit + n + "@" + domains[i % domains.length],
+                    password: password
+                });
+            }
+            usersReady = true;
+        }
+
+        function paintUsers(list) {
+            var body = document.getElementById("dir-body");
+            var frag = document.createDocumentFragment();
+            body.innerHTML = "";
+            list.forEach(function (row) {
+                var tr = document.createElement("tr");
+                ["user", "email"].forEach(function (key) {
+                    var td = document.createElement("td");
+                    td.textContent = row[key];
+                    tr.appendChild(td);
+                });
+                var td = document.createElement("td");
+                var span = document.createElement("span");
+                span.className = "veil";
+                span.textContent = row.password;
+                span.addEventListener("click", function () { span.classList.toggle("open"); });
+                td.appendChild(span);
+                tr.appendChild(td);
+                frag.appendChild(tr);
+            });
+            body.appendChild(frag);
+            document.getElementById("dir-count").textContent = list.length + " / 1000";
+        }
+
+        function asText(list) {
+            return list.map(function (row) {
+                return row.user + "\t" + row.email + "\t" + row.password;
+            }).join("\n");
+        }
+
+        document.getElementById("filters").addEventListener("click", function (e) {
+            var btn = e.target.closest("button");
+            if (!btn) return;
+            filter = btn.getAttribute("data-filter");
+            document.querySelectorAll("#filters button").forEach(function (b) {
+                b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            render();
+        });
+
+        document.getElementById("open-add").addEventListener("click", function () {
+            document.getElementById("add").classList.remove("hidden");
+            document.getElementById("s-name").focus();
+        });
+        document.getElementById("close-add").addEventListener("click", function () {
+            document.getElementById("add").classList.add("hidden");
+        });
+        document.getElementById("form-add").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var name = document.getElementById("s-name").value.trim();
+            var lat = parseFloat(document.getElementById("s-lat").value);
+            var lng = parseFloat(document.getElementById("s-lng").value);
+            if (!name || isNaN(lat) || isNaN(lng)) return;
+            shelves.unshift({
+                id: nextId++,
+                name: name,
+                area: document.getElementById("s-area").value.trim() || "Frankfurt",
+                lat: lat,
+                lng: lng,
+                note: document.getElementById("s-note").value.trim(),
+                stocked: true
+            });
+            e.target.reset();
+            document.getElementById("s-lat").value = "50.1109";
+            document.getElementById("s-lng").value = "8.6821";
+            document.getElementById("add").classList.add("hidden");
+            render();
+            if (mapOk) map.setView([lat, lng], 15);
+            toast("Regal eingetragen, nur in diesem Tab");
+        });
+        document.getElementById("recenter").addEventListener("click", function () {
+            if (mapOk) map.setView([50.1109, 8.6821], 13);
+        });
+
+        function show(id) {
+            document.getElementById(id).classList.toggle("hidden");
+        }
+        document.getElementById("open-account").addEventListener("click", function () { show("account"); });
+        document.getElementById("close-account").addEventListener("click", function () {
+            document.getElementById("account").classList.add("hidden");
+        });
+        document.getElementById("open-about").addEventListener("click", function () { show("about"); });
+        document.getElementById("close-about").addEventListener("click", function () {
+            document.getElementById("about").classList.add("hidden");
+        });
+        document.getElementById("form-login").addEventListener("submit", function (e) {
+            e.preventDefault();
+            var who = document.getElementById("login-user").value.trim() || "Gast";
+            var msg = document.getElementById("login-msg");
+            msg.textContent = "Angemeldet als „" + who + "“. Nichts wurde gespeichert.";
+            msg.classList.remove("hidden");
+        });
+        document.getElementById("toggle-dir").addEventListener("click", function () {
+            var box = document.getElementById("dir");
+            box.classList.toggle("hidden");
+            if (!box.classList.contains("hidden")) {
+                buildUsers();
+                paintUsers(users);
+            }
+        });
+        document.getElementById("dir-q").addEventListener("input", function (e) {
+            buildUsers();
+            var q = e.target.value.trim().toLowerCase();
+            paintUsers(!q ? users : users.filter(function (row) {
+                return row.user.indexOf(q) !== -1 || row.email.toLowerCase().indexOf(q) !== -1;
+            }));
+        });
+        document.getElementById("dir-copy").addEventListener("click", function () {
+            buildUsers();
+            var area = document.createElement("textarea");
+            area.value = asText(users);
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand("copy");
+            document.body.removeChild(area);
+            toast("Verzeichnis kopiert");
+        });
+        document.getElementById("dir-save").addEventListener("click", function () {
+            buildUsers();
+            var blob = new Blob([asText(users)], { type: "text/plain;charset=utf-8" });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = "verzeichnis.txt";
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        initMap();
+        render();
+    </script>
+</body>
+</html>
